@@ -35,7 +35,7 @@ Follow the levels in order. Each builds on objects from the earlier ones. Advanc
 | Level | Topic | What you learn | Status | Link |
 | --- | --- | --- | --- | --- |
 | L0 | Foundations and setup | GitHub repo and branch rules, S3 layout, read/write storage credential, dedicated catalog and schemas, service principal, Databricks CLI | Completed | [L0-setup](L0-setup/README.md) |
-| L1 | Batch medallion on flight data | BTS on-time data into bronze, silver, gold. Delta Lake ACID: transaction log, time travel, `MERGE`, constraints, concurrent writes | Not started | L1-batch-medallion |
+| L1 | Batch medallion on flight data | BTS on-time data into bronze, silver, gold. Delta Lake ACID: transaction log, time travel, `MERGE`, constraints, concurrent writes | In progress | [L1-batch-medallion](L1-batch-medallion/README.md) |
 | L2 | Operational database and CDC | Postgres booking system, ingestion from a database, Change Data Feed, SCD Type 1, then SCD Type 2 | Not started | L2-postgres-cdc-scd |
 | L3 | Event-driven triggers | File arrival and table update triggers, then S3 event to AWS Lambda to a Lakeflow job | Not started | L3-triggers |
 | L4 | Streaming and APIs | Public flight API, Python producer, Confluent topic with Schema Registry, Structured Streaming into Delta, watermarks | Not started | L4-streaming-confluent |

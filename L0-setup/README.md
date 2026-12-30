@@ -562,6 +562,61 @@ Schema grants are inherited by all current and future tables. New tables in late
 OAuth tokens are short-lived and refreshed automatically after a browser sign-in. A personal access token is a long-lived password that is easy to leak in a script or a commit.
 </details>
 
+## Interview quiz
+
+Asked on December 30, 2026, after L0 was merged. No hints were given before answering. Scores: 1 partial, 2 good, 3 partial, 4 missed, 5 passed.
+
+<details>
+<summary>1. Managed vs external table: what happens on DROP, and which is the default choice?</summary>
+
+**Owner's answer (partial).** Managed is managed by Databricks; external data is stored in cloud storage and Databricks only reads it. Dropping a managed table deletes the data; dropping an external table only removes metadata.
+
+**Model answer.** Both store data in **your** cloud storage; the difference is who owns the files' lifecycle. Unity Catalog owns managed table files: it picks the path, and `DROP TABLE` deletes the data, after a retention period during which `UNDROP` can restore it. An external table points at a path you own; `DROP` removes only the metadata. External tables are **not** read-only: Databricks can write to them. Default to managed: you get predictive optimization, automatic file cleanup and simpler governance. Use external only when another system must read or write the same files by path.
+</details>
+
+<details>
+<summary>2. A teammate wants to write Parquet files straight into the managed S3 prefix with boto3. What is wrong, and how is it prevented?</summary>
+
+**Owner's answer (good).** The managed path is only for Databricks to manage table data, so developers should not touch it; Unity Catalog governance stops users from writing directly.
+
+**Model answer.** A Delta table is the files **plus** the transaction log in `_delta_log`. Files written outside the log are invisible to readers, or, if they overwrite existing files, corrupt the table, breaking ACID guarantees. `VACUUM` may also delete them as unreferenced. Prevention happens at two layers: in **AWS**, no human or application role gets S3 write on the managed prefix; only the Unity Catalog role does. In **Unity Catalog**, managed storage cannot be exposed as a volume or external table, so nobody gets path-based access through Databricks either.
+</details>
+
+<details>
+<summary>3. A user has USE CATALOG and USE SCHEMA on airlines.silver and nothing else. What can they do?</summary>
+
+**Owner's answer (partial).** They need SELECT or read privilege.
+
+**Model answer.** Almost nothing. `USE CATALOG` and `USE SCHEMA` are "pass through the door" privileges: required, but they give no access on their own. The user cannot read any data and, without a privilege on a table (or `BROWSE`), does not even see the tables in listings. To query a table they need all three: `USE CATALOG` on `airlines`, `USE SCHEMA` on `silver`, and `SELECT` on the table or on the schema, which is inherited by every table in it.
+</details>
+
+<details>
+<summary>4. You pushed an AWS access key to a public repo 10 minutes ago. What do you do, in order?</summary>
+
+**Owner's answer (missed).** Restore the repository to the version before the last commit.
+
+**Model answer.** Rewriting Git history does **not** fix it. Bots scan public GitHub within seconds to minutes, so assume the key is already stolen. The order:
+
+1. **Deactivate and delete the key** in IAM immediately. This is the only step that stops the damage.
+2. **Investigate.** Check CloudTrail for calls made with that key, and Billing for unexpected resources such as crypto-mining instances in other regions. Remove anything that is not yours.
+3. **Rotate.** If something legitimately needed the key, create a new one and store it in a secrets manager, never in code.
+4. **Clean the history** with `git filter-repo` or BFG, then force-push (temporarily allowing it in the ruleset). This is cleanup, not protection.
+5. **Prevent it next time.** Keep GitHub secret scanning and push protection on, which blocks most known key formats before the push lands. Prefer no long-lived keys at all: IAM roles, and OIDC for CI.
+</details>
+
+<details>
+<summary>5. In L8, GitHub Actions must deploy to Databricks with no human present. How should it authenticate, and why not a personal access token?</summary>
+
+**Owner's answer.** Pass.
+
+**Model answer.** CI is a machine, so it uses a **service principal**, never a person's identity. Two options:
+
+- **OAuth machine-to-machine (M2M):** the service principal gets an OAuth client ID and secret, stored as GitHub Actions secrets. The CLI exchanges them for a short-lived token on each run.
+- **Workload identity federation (OIDC), best:** GitHub issues a signed token for each workflow run, and Databricks trusts GitHub's tokens for that repository and branch through a federation policy. **No secret is stored at all.**
+
+A personal access token belongs to a human: it carries all of that person's permissions, often lives for months, breaks when they leave, and makes the audit log show the person instead of the pipeline. L8 sets up federation step by step.
+</details>
+
 ## Next level
 
 L1: Batch medallion on flight data. You download BTS on-time data, land it in `airlines.raw.landing`, and build bronze, silver and gold tables while learning how Delta Lake guarantees ACID transactions.
