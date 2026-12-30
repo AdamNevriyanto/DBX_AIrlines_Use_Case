@@ -1,6 +1,6 @@
 # Level 0: Foundations and setup
 
-**Status:** Not started.
+**Status:** Completed on December 30, 2026. Steps 1 to 11 were executed and confirmed by the owner; step 12 is the pull request that records them.
 
 ## TL;DR
 
@@ -118,11 +118,13 @@ flowchart LR
 ```bash
 cd /d/solo-leveling-data-engineer/DBX_Airlines_Use_Case
 git init -b main
-git config user.name "Your Name"
-git config user.email "YOUR_GITHUB_EMAIL"
+git config user.name "AdamNevriyanto"
+git config user.email "<id>+<username>@users.noreply.github.com"
 ```
 
-You know these commands from your previous repository. `git config` without `--global` sets the identity for this repository only.
+`git config` without `--global` sets the identity for this repository only.
+
+**Which email?** Use your GitHub **no-reply** address, shown in GitHub **Settings > Emails** under "Keep my email addresses private". Every commit stores its author email, and in a public repository anyone can read it. Also enable **Block command line pushes that expose my email**, so GitHub rejects a push that would leak your real address.
 
 Create `.gitignore` in the folder root with this content:
 
@@ -177,9 +179,19 @@ Thumbs.db
 - `*.csv`, `*.zip`, `*.parquet` stop you from committing a 200 MB BTS file by accident.
 - `!dbt/seeds/*.csv` is an exception: the `!` re-includes files. dbt seeds in L6 are small CSV files that belong in Git.
 
-**Verify.** `git status` lists `.gitignore`, `README.md` and `L0-setup/` as untracked.
+**Verify.** `git status` lists `.gitignore`, `README.md` and `L0-setup/` as untracked. Confirmed by the owner on December 30, 2026.
 
 **If it fails.** If `git status` says "not a git repository", you are in the wrong folder; check with `pwd`.
+
+**What happened.** The first `git status` showed only `L0-setup/` and `README.md`: the `.gitignore` file had not been created. It was then created from Git Bash with a heredoc, which also avoids Notepad saving it as `.gitignore.txt`:
+
+```bash
+cat > .gitignore <<'EOF'
+# ...the rules above...
+EOF
+```
+
+`cat > .gitignore` writes everything between `<<'EOF'` and the closing `EOF` line into the file. Quoting `'EOF'` stops Bash from expanding `$` or backticks inside the text.
 
 ### Step 3. First commit and push
 
@@ -197,7 +209,7 @@ git remote add origin https://github.com/AdamNevriyanto/DBX_Airlines_Use_Case.gi
 git push -u origin main
 ```
 
-**Verify.** The GitHub page renders the README, including the Mermaid diagram.
+**Verify.** The GitHub page renders the README, including the Mermaid diagram. The owner confirmed the push on December 30, 2026, and that `git log -1 --format="%h %an <%ae>"` shows the no-reply email.
 
 **If it fails.** `remote origin already exists` means you ran `git remote add` twice. Check with `git remote -v`.
 
@@ -220,7 +232,7 @@ git push -u origin main
 | Require linear history | Enabled (new) | Allows only squash or rebase merges, so `main` reads as one commit per level |
 | Required status checks | Disabled until L8 | No CI exists yet |
 
-**Verify.** The ruleset list shows `protect-main` as **Active**, targeting `main`. The real test comes in step 12: a direct push to `main` would be rejected, so you go through a pull request.
+**Verify.** The ruleset list shows `protect-main` as **Active**, targeting `main`. Confirmed by the owner on December 30, 2026. The real test comes in step 12: a direct push to `main` would be rejected, so you go through a pull request.
 
 **If it fails.** If a direct push to `main` succeeds later, check that enforcement is **Active**, not **Evaluate**.
 
@@ -237,7 +249,7 @@ s3://de-use-cases/dbx-airlines/landing/
 s3://de-use-cases/dbx-airlines/managed/
 ```
 
-**Verify.** Both appear as folders.
+**Verify.** Both appear as folders. Confirmed on December 30, 2026.
 
 **If it fails.** No common errors.
 
@@ -287,7 +299,9 @@ s3://de-use-cases/dbx-airlines/managed/
 - `s3:GetBucketLocation` has its own statement with no condition, because that call carries no prefix. `s3:ListBucket` is limited to the project prefix. In scenario 01 a wrong `s3:prefix` value failed the **Read** check, so double-check the spelling `dbx-airlines/`.
 - File events permissions (SNS and SQS) are not here yet. L3 adds them when we build triggers, so you see exactly what they are for.
 
-**Verify.** The policy is created.
+**Verify.** The policy is created. Confirmed on December 30, 2026.
+
+**Interview check.** *Why does `s3:GetBucketLocation` get its own statement?* Condition keys only apply to actions whose requests carry that key. `GetBucketLocation` is a bucket-level call with no `s3:prefix`, so under a prefix condition it would never match and would be implicitly denied. `ListBucket` does carry a prefix, so there the condition really limits listing. Leaving it unconditioned is safe: it only reveals the bucket's region.
 
 ### Step 7. Create the IAM role and storage credential
 
@@ -309,7 +323,7 @@ s3://de-use-cases/dbx-airlines/managed/
 
 3. Copy the External ID. In IAM, replace `0000` with it, add the role's own ARN as a trusted principal, and add inline policy `dbx-airlines-allow-self-assume` allowing `sts:AssumeRole` on the role's own ARN.
 
-**Verify.** **Validate Configuration** on the credential passes.
+**Verify.** **Validate Configuration** on the credential passes. Confirmed by the owner on December 30, 2026.
 
 **If it fails.** Failed External ID check: you pasted the ID from the wrong credential. Failed self-assume check: the role's own ARN is missing from the trust policy.
 
@@ -328,7 +342,9 @@ Leave **File events** off for now; L3 turns them on for landing.
 
 **Why landing is not read-only.** L1 and L2 write extracted files into landing from notebooks. In production, landing is often written only by the source system and read-only for Databricks.
 
-**Verify.** **Test connection** passes all checks, including **Write** and **Delete**, on both.
+**Verify.** **Test connection** passes all checks, including **Write** and **Delete**, on both. Confirmed on December 30, 2026.
+
+**Interview check.** *One credential serves both locations. How would you split it in production?* Two layers. Per **environment**: separate buckets (or AWS accounts) for dev and prod, each with its own policies, keys and lifecycle rules. Per **purpose** inside each environment: a read-only credential for landing, so a notebook bug can never overwrite or delete raw source files (your only way to replay history), and a read/write credential for managed storage, which Databricks must write and `VACUUM`.
 
 **If it fails.** A failed **Read** or **List** check usually means a typo in the `s3:prefix` values of `dbx-airlines-uc-policy`.
 
@@ -374,7 +390,7 @@ SHOW SCHEMAS IN airlines;
 LIST '/Volumes/airlines/raw/landing/';
 ```
 
-The catalog shows the managed `Storage Root`, five schemas appear (including `information_schema`), and `LIST` returns an empty result without an error.
+The catalog shows the managed `Storage Root`, five schemas appear (including `information_schema`), and `LIST` returns an empty result without an error. Confirmed by the owner on December 30, 2026.
 
 **If it fails.** `PERMISSION_DENIED ... CREATE MANAGED STORAGE`: you are not the owner of `airlines_managed_location`. Grant yourself the privilege on it.
 
@@ -389,12 +405,14 @@ The catalog shows the managed `Storage Root`, five schemas appear (including `in
 1. In the account console, **User management > Service principals > Add**: `airlines-jobs-sp`. Add it to `dbx-workspace` with the **Workspace access** entitlement.
 2. Grant the minimum for L1:
 
+Replace `<application-id>` with the service principal's **Application ID**, a UUID shown on its page in the account console:
+
 ```sql
-GRANT USE CATALOG ON CATALOG airlines TO `airlines-jobs-sp`;
-GRANT USE SCHEMA, READ VOLUME ON SCHEMA airlines.raw TO `airlines-jobs-sp`;
-GRANT USE SCHEMA, CREATE TABLE, SELECT, MODIFY ON SCHEMA airlines.bronze TO `airlines-jobs-sp`;
-GRANT USE SCHEMA, CREATE TABLE, SELECT, MODIFY ON SCHEMA airlines.silver TO `airlines-jobs-sp`;
-GRANT USE SCHEMA, CREATE TABLE, SELECT, MODIFY ON SCHEMA airlines.gold TO `airlines-jobs-sp`;
+GRANT USE CATALOG ON CATALOG airlines TO `<application-id>`;
+GRANT USE SCHEMA, READ VOLUME ON SCHEMA airlines.raw TO `<application-id>`;
+GRANT USE SCHEMA, CREATE TABLE, SELECT, MODIFY ON SCHEMA airlines.bronze TO `<application-id>`;
+GRANT USE SCHEMA, CREATE TABLE, SELECT, MODIFY ON SCHEMA airlines.silver TO `<application-id>`;
+GRANT USE SCHEMA, CREATE TABLE, SELECT, MODIFY ON SCHEMA airlines.gold TO `<application-id>`;
 ```
 
 **What each privilege means.**
@@ -403,15 +421,20 @@ GRANT USE SCHEMA, CREATE TABLE, SELECT, MODIFY ON SCHEMA airlines.gold TO `airli
 - `READ VOLUME` on a schema covers every volume in it, now and in future.
 - `CREATE TABLE` creates tables; `MODIFY` inserts, updates, deletes and merges; `SELECT` reads.
 - Grants on a schema apply to all current and future tables in it. That is called inheritance.
-- Use the service principal's **application ID** in the backticks if the display name is not accepted.
+- **Application ID, not display name, not numeric ID.** In SQL, Unity Catalog identifies a service principal only by its Application ID, because display names are not unique. The numeric **ID** on the same page is the internal SCIM record ID for admin APIs. Users are different: their email is unique, so grants use it.
+- The backticks are required: the UUID contains hyphens, which SQL would read as minus signs.
 
 **Verify.**
 
 ```sql
-SHOW GRANTS `airlines-jobs-sp` ON SCHEMA airlines.silver;
+SHOW GRANTS `<application-id>` ON SCHEMA airlines.silver;
 ```
 
-**If it fails.** `PRINCIPAL_DOES_NOT_EXIST`: the service principal is not added to the workspace, or the name differs. Use the application ID.
+It shows `USE SCHEMA`, `CREATE TABLE`, `SELECT` and `MODIFY`. Confirmed by the owner on December 30, 2026.
+
+**If it fails.** Granting to the display name `airlines-jobs-sp` fails: expected, use the Application ID. If the Application ID fails too, the service principal is not added to the workspace.
+
+**Interview check.** *Why run jobs as a service principal instead of as yourself, an admin?* Owner's answer: the job should run as a robot, not a person, so it does not break when someone resigns or leaves the project, and it gets only least-privilege access. One more point worth adding: **auditability**. Audit logs and table history show the service principal for every automated change, so you can tell pipeline writes from human ones.
 
 ### Step 11. Install and authenticate the Databricks CLI
 
@@ -442,7 +465,7 @@ databricks catalogs get airlines --profile airlines
 - `current-user me` shows who you are signed in as.
 - `catalogs get airlines` proves the CLI can read Unity Catalog.
 
-**Verify.** The last command prints JSON with `"name": "airlines"` and your `storage_root`.
+**Verify.** The last command prints JSON with `"name": "airlines"` and your `storage_root`. Confirmed by the owner on December 30, 2026.
 
 **If it fails.** `databricks` not recognized: reopen the terminal. Browser does not open: copy the URL the CLI prints.
 
@@ -472,6 +495,13 @@ git branch -d docs/l0-setup
 `git branch -d` deletes the local branch. `-d` refuses if the branch is not merged; with squash merges Git may not recognize it as merged, so use `-D` (force) only after you have checked the PR is merged on GitHub.
 
 **Verify.** `main` on GitHub shows one squashed commit for this PR.
+
+## Troubleshooting summary
+
+| Error or symptom | Cause | Fix |
+| --- | --- | --- |
+| `git status` lists only `L0-setup/` and `README.md` | `.gitignore` was never created | Create it from Git Bash with a heredoc (step 2) |
+| `GRANT` to the display name `airlines-jobs-sp` fails | Unity Catalog SQL identifies service principals by Application ID only; display names are not unique | Use the Application ID (UUID) in backticks |
 
 ## Optional: the Terraform view
 

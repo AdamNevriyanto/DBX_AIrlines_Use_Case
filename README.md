@@ -12,6 +12,7 @@ Build the data platform a small airline analytics team would run:
 - **Event triggers:** jobs that start when data arrives, not only on a schedule.
 - **Analytics:** a star schema for delays, routes and revenue, built with dbt.
 - **Production habits:** optimization, CI/CD, governance and monitoring.
+- **Final target, a metadata-driven framework:** onboarding a new upstream table should need only data discovery and a config entry, not a new pipeline written by hand.
 
 ## Platforms and access
 
@@ -29,9 +30,11 @@ Build the data platform a small airline analytics team would run:
 
 Follow the levels in order. Each builds on objects from the earlier ones. Advanced topics such as SCD Type 2 and the star schema only come after the basics they depend on.
 
+**Regular way first, framework last.** L1 to L9 build each pipeline by hand on purpose. You feel the repetition (same ingestion code, same SCD logic, same job definition for every table), and you learn exactly what each piece does. L11 then pulls those repeated parts into reusable templates driven by config. You can only design a good framework once you know which parts change per table and which stay the same.
+
 | Level | Topic | What you learn | Status | Link |
 | --- | --- | --- | --- | --- |
-| L0 | Foundations and setup | GitHub repo and branch rules, S3 layout, read/write storage credential, dedicated catalog and schemas, service principal, Databricks CLI | Not started | [L0-setup](L0-setup/README.md) |
+| L0 | Foundations and setup | GitHub repo and branch rules, S3 layout, read/write storage credential, dedicated catalog and schemas, service principal, Databricks CLI | Completed | [L0-setup](L0-setup/README.md) |
 | L1 | Batch medallion on flight data | BTS on-time data into bronze, silver, gold. Delta Lake ACID: transaction log, time travel, `MERGE`, constraints, concurrent writes | Not started | L1-batch-medallion |
 | L2 | Operational database and CDC | Postgres booking system, ingestion from a database, Change Data Feed, SCD Type 1, then SCD Type 2 | Not started | L2-postgres-cdc-scd |
 | L3 | Event-driven triggers | File arrival and table update triggers, then S3 event to AWS Lambda to a Lakeflow job | Not started | L3-triggers |
@@ -42,6 +45,7 @@ Follow the levels in order. Each builds on objects from the earlier ones. Advanc
 | L8 | CI/CD and orchestration | Declarative Automation Bundles, GitHub Actions to dev and prod, Lakeflow Jobs. Extras: Airflow, Terraform | Not started | L8-cicd |
 | L9 | Governance and operations | Grants, row filters and column masks, lineage, secrets, system tables for cost and monitoring, unit tests | Not started | L9-governance-ops |
 | L10 | Port to Azure | ADLS Gen2, access connectors, Event Grid to Azure Functions, Event Hubs, what changes and what stays | Not started | L10-azure |
+| L11 | Metadata-driven ingestion framework (final target) | Turn the hand-built pipelines into a framework: data discovery, then a new source or table is added only as YAML or JSON config. Declarative Automation Bundles deploy it and pipelines are generated automatically. Config schema and validation, generic bronze and silver templates, SCD and CDC options per table, quality rules from config, testing the framework | Not started | L11-ingestion-framework |
 
 ## Data sources
 
@@ -87,6 +91,25 @@ flowchart LR
 ```
 
 ## Naming conventions
+
+### Hyphen or underscore?
+
+One rule: **underscore `_` for anything you reference in code, hyphen `-` for cloud and infrastructure names.** Always lowercase.
+
+| Use `_` underscore | Use `-` hyphen |
+| --- | --- |
+| Catalogs, schemas, tables, views, columns | S3 buckets and folders |
+| Volumes | IAM roles and policies |
+| Storage credentials, external locations | Lambda functions and other AWS resources |
+| Python files, functions, variables | Kafka topics |
+| dbt models, seeds, sources | Service principals |
+| YAML or JSON config keys, bundle resource keys | Git branches |
+
+**Why.** In SQL and Python a hyphen is the minus sign: `airlines.silver.flight-delays` means "flight minus delays" unless you wrap it in backticks every time. So code-facing names use underscores. Cloud services often reject underscores (S3 bucket names cannot contain them) or follow hyphen conventions, and hyphens read better in URLs and ARNs. Lowercase avoids case-sensitivity surprises across systems.
+
+**Exception.** The repository name `DBX_Airlines_Use_Case` stays as it is.
+
+### Patterns
 
 | Object | Pattern | Example |
 | --- | --- | --- |
